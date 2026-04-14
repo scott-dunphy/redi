@@ -1,0 +1,231 @@
+now  ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                           REDI DATABASE SCHEMA v1.0                                            │
+ │                    Real Estate Data Initiative - PostgreSQL                                     │
+ │                        16 tables · 4 views · 27 enums                                          │
+ └─────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  REFERENCE TABLES
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+
+  ┌──────────────────┐    ┌──────────────────┐    ┌────────────────────────┐
+  │  ref_currency    │    │  ref_country      │    │  ref_property_subtype  │
+  │  (4 cols)        │    │  (5 cols)         │    │  (5 cols)              │
+  ├──────────────────┤    ├──────────────────-┤    ├────────────────────────┤
+  │ PK currency_code │    │ PK country_code   │    │ PK subtype_id          │
+  │    currency_name │    │    country_name    │    │    parent_type [ENUM]  │
+  │    numeric_code  │    │    alpha_3         │    │    subtype_code        │
+  │    is_active     │    │    numeric_code    │    │    description         │
+  └────────┬─────────┘    │    is_active       │    │    is_active           │
+           │              └─────────┬──────────┘    └───────────┬────────────┘
+           │                        │                           │
+           │    Referenced by fund, asset, loan_investment,     │
+           │    fund_level_debt, fund_quarterly,                │
+           │    portfolio_asset via FK                          │
+           │                        │                           │
+           ▼                        ▼                           ▼
+
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  CORE ENTITIES
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+
+                               ┌──────────────────────────────────────────┐
+                               │              fund                        │
+                               │              (59 cols)                   │
+                               ├──────────────────────────────────────────┤
+                               │ PK fund_id  [UUID]                      │
+                               │ FK reporting_currency -> ref_currency    │
+                               │                                          │
+                               │ -- Basic Info --                         │
+                               │    fund_name, fund_sponsor               │
+                               │    portfolio_manager, contact_name/email │
+                               │ -- Structure [ENUMs] --                  │
+                               │    vehicle_structure, investment_type     │
+                               │    risk_profile, region                   │
+                               │ -- Valuation & Accounting --             │
+                               │    valuation_standard, accounting_std    │
+                               │ -- Leverage Limits --                    │
+                               │    fund_leverage_limit, deal_leverage    │
+                               │ -- Key Dates --                          │
+                               │    vintage_year, closing dates           │
+                               │ -- Targets (8 fields) --                 │
+                               │ -- Terms (13 fields) --                  │
+                               │ -- ESG (4 fields) --                     │
+                               │    created_at, updated_at, created_by    │
+                               └───────────────────┬──────────────────────┘
+                                                   │
+                    ┌──────────────────────┬────────┼──────────┬──────────────────────┐
+                    │                      │        │          │                      │
+                    ▼                      ▼        ▼          ▼                      ▼
+
+ ┌──────────────────────────┐  ┌────────────────┐  │  ┌────────────────┐  ┌──────────────────────┐
+ │    fund_quarterly        │  │ fund_level_debt│  │  │ fund_historical│  │       asset          │
+ │    (91 cols)             │  │ (24 cols)      │  │  │ (43 cols)      │  │       (40 cols)      │
+ ├──────────────────────────┤  ├────────────────┤  │  ├────────────────┤  ├──────────────────────┤
+ │ PK fund_quarterly_id     │  │ PK fund_debt_id│  │  │ PK fund_hist_id│  │ PK asset_id  [UUID]  │
+ │ FK fund_id               │  │ FK fund_id     │  │  │ FK fund_id     │  │ FK fund_id           │
+ │ FK reporting_currency    │  │ FK rpt_currency│  │  │                │  │ FK reporting_currency│
+ │    reporting_quarter     │  │                │  │  │ -- Balance     │  │ FK country_code      │
+ │                          │  │ -- Debt --     │  │  │    Sheet --    │  │ FK property_subtype  │
+ │ -- Informational --      │  │  loan_name     │  │  │ -- Income --   │  │                      │
+ │    num_investors          │  │  lender        │  │  │ -- Perf --     │  │ -- Ownership --      │
+ │    committed_capital      │  │  facility_type │  │  │ -- Valuation --│  │    ownership_type    │
+ │    paid_in_capital        │  │  loan_type     │  │  │ -- Ops --      │  │    investment_struct │
+ │ -- Balance Sheet --      │  │  paydown_type  │  │  │ -- Capital --  │  │    property_type     │
+ │    fund_gav, fund_nav     │  │  rates, dates  │  │  │                │  │ -- Location --       │
+ │    leverage_ltv_pct       │  │  book/market   │  │  │ UQ(fund_id,   │  │    city, state,      │
+ │ -- Income Statement --   │  │  value         │  │  │    quarter)    │  │    country           │
+ │    net_investment_income  │  │  principal,    │  │  └────────────────┘  │ -- Physical --       │
+ │    mgmt_fees, incentives  │  │  interest,     │  │                      │    year_built, area  │
+ │ -- Performance --        │  │  debt_service  │  │                      │ -- Transaction --    │
+ │    gross/net TWR (15)     │  └────────────────┘  │                      │    entry/exit dates  │
+ │    gross/net IRR          │                      │                      │    purchase/sale $   │
+ │    TVPI, PIC, DPI, RVPI  │                      │                      │                      │
+ │ -- Operations --         │                      │                      │ UQ(fund_id,          │
+ │ -- Capital Flows --      │                      │                      │    manager_asset_id) │
+ │ -- Business Plan --      │                      │                      └───────────┬──────────┘
+ │                          │                      │                                  │
+ │ UQ(fund_id, quarter)     │                      │              ┌───────────────────┼───────────────┐
+ └──────────────────────────┘                      │              │                   │               │
+                                                   │              ▼                   ▼               ▼
+                                                   │
+        ┌──────────────────────────────────────────-┘  ┌──────────────────┐  ┌────────────────┐  ┌──────────────────────┐
+        │                                              │ asset_quarterly  │  │  asset_debt     │  │  portfolio_asset     │
+        │                                              │ (48 cols)        │  │  (21 cols)      │  │  (26 cols)           │
+        │     ┌────────────────────┐                   ├──────────────────┤  ├────────────────-┤  ├──────────────────────┤
+        │     │  loan_investment   │                   │ PK asset_qtr_id  │  │ PK asset_debt_id│  │ PK portfolio_asset_id│
+        │     │  (16 cols)         │                   │ FK asset_id      │  │ FK asset_id     │  │ FK parent_asset_id   │
+        │     ├────────────────────┤                   │ FK fund_id       │  │ FK fund_id      │  │ FK fund_id           │
+        │     │ PK loan_inv_id     │                   │    rpt_quarter   │  │    rpt_quarter  │  │ FK rpt_currency      │
+        │     │ FK fund_id         │                   │                  │  │                 │  │ FK country_code      │
+        │     │ FK rpt_currency    │                   │ -- Financial --  │  │ -- Debt --      │  │ FK property_subtype  │
+        │     │ FK country_code    │                   │    ownership_pct │  │  lender         │  │                      │
+        │     │ FK prop_subtype    │                   │    committed_cap │  │  loan_type      │  │    manager_pa_id     │
+        │     │                    │                   │    nav           │  │  paydown_type   │  │    pa_name           │
+        │     │  manager_asset_id  │                   │ -- Performance --│  │  rates          │  │ -- Classification -- │
+        │     │  asset_name        │                   │    unlev returns │  │  dates          │  │ -- Location --       │
+        │     │  inv_structure     │                   │    gross IRR     │  │  book/market    │  │ -- Physical --       │
+        │     │  property_type     │                   │ -- Financial     │  │  value          │  │ -- Transaction --    │
+        │     │  location fields   │                   │    (100%) --     │  │  principal,     │  │                      │
+        │     │                    │                   │    GMV, NOI      │  │  interest,      │  └──────────┬───────────┘
+        │     │ UQ(fund_id,        │                   │ -- Valuation --  │  │  debt_service   │             │
+        │     │    manager_id)     │                   │    cap rates     │  └─────────────────┘             │
+        │     └─────────┬──────────┘                   │ -- Operations -- │                                  │
+        │               │                              │    lifecycle     │                                  ▼
+        │        ┌──────┴──────────┐                   │    pct_leased    │
+        │        │                 │                   │ -- Biz Plan --   │           ┌─────────────────────────────┐
+        │        ▼                 ▼                   │                  │           │  portfolio_asset_quarterly  │
+        │                                              │ UQ(asset_id,    │           │  (12 cols)                  │
+        │  ┌─────────────────────────────┐             │    quarter)      │           ├─────────────────────────────┤
+        │  │ loan_investment_quarterly   │             └──────────────────┘           │ PK pa_quarterly_id          │
+        │  │ (38 cols)                   │                                            │ FK portfolio_asset_id       │
+        │  ├─────────────────────────────┤                                            │ FK fund_id                  │
+        │  │ PK loan_inv_qtr_id          │                                            │    reporting_quarter        │
+        │  │ FK loan_investment_id       │                                            │    is_new_asset             │
+        │  │ FK fund_id                  │                                            │    effective_ownership_share │
+        │  │    reporting_quarter        │                                            │    nav, gross_market_value  │
+        │  │                             │                                            │    lifecycle [ENUM]         │
+        │  │ -- Financial --             │                                            │                             │
+        │  │    ownership, capital, nav  │                                            │ UQ(portfolio_asset_id,      │
+        │  │ -- Performance --           │                                            │    quarter)                 │
+        │  │    unlev returns, IRR       │                                            └─────────────────────────────┘
+        │  │ -- Loan Details --          │
+        │  │    lifecycle, default_status│
+        │  │    loan_type, rates, dates  │
+        │  │    book/market value        │
+        │  │    LTV metrics              │
+        │  │ -- Business Plan --         │
+        │  │ -- Collateral --            │
+        │  │    GMV, NOI, pct_leased     │
+        │  │                             │
+        │  │ UQ(loan_inv_id, quarter)    │
+        │  └─────────────────────────────┘
+        │
+        │  ┌─────────────────────────────┐
+        │  │ loan_investment_debt        │
+        │  │ (21 cols)                   │
+        │  ├─────────────────────────────┤
+        │  │ PK loan_inv_debt_id         │
+        │  │ FK loan_investment_id       │
+        │  │ FK fund_id                  │
+        │  │    reporting_quarter        │
+        │  │                             │
+        │  │ -- Debt --                  │
+        │  │  lender, loan_type          │
+        │  │  paydown_type, rates        │
+        │  │  dates, book/market value   │
+        │  │  principal, interest        │
+        │  │  debt_service               │
+        │  └─────────────────────────────┘
+        │
+        ▼
+
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  METADATA
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+
+  ┌──────────────────────────────────────────────────────────┐
+  │                  field_registry  (19 cols)                │
+  ├──────────────────────────────────────────────────────────┤
+  │ PK redi_field_uid                                        │
+  │    redi_field_code          (e.g. '1.01.01.001')         │
+  │    redi_field_name          redi_field_description       │
+  │    redi_field_type          ('Reporting'/'Onboarding')   │
+  │    redi_domain              redi_sub_domain              │
+  │    redi_data_type           list_id                      │
+  │    db_table                 db_column                    │
+  │    scope_oef_na             scope_oef_apac               │
+  │    scope_oef_eu             scope_sma_global             │
+  │    scope_cef_global                                      │
+  │                                                          │
+  │    Maps all 373 REDI spec fields to database columns     │
+  └──────────────────────────────────────────────────────────┘
+
+
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  VIEWS
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+
+  ┌────────────────────────┐  ┌────────────────────────┐  ┌──────────────────────┐  ┌─────────────────────────┐
+  │ v_fund_latest          │  │ v_asset_detail         │  │ v_fund_performance_ts│  │ v_debt_maturity_schedule│
+  │ (17 cols)              │  │ (22 cols)              │  │ (13 cols)            │  │ (13 cols)               │
+  │                        │  │                        │  │                      │  │                         │
+  │ Fund + latest quarter  │  │ Asset + fund context   │  │ Fund performance     │  │ Fund + asset debt       │
+  │ snapshot per fund      │  │ + latest quarter data  │  │ time series          │  │ maturity schedule       │
+  │ (fund x fund_quarterly)│  │ (asset x asset_qtr     │  │ (fund x fund_qtr)    │  │ (fund_level_debt        │
+  │                        │  │  x fund x ref tables)  │  │                      │  │  UNION asset_debt)      │
+  └────────────────────────┘  └────────────────────────┘  └──────────────────────┘  └─────────────────────────┘
+
+
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  ENUM TYPES (27)
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+
+  vehicle_structure     investment_type       risk_profile          region
+  property_type         ownership_type        investment_structure  area_unit
+  other_area_unit       strategy_at_entry     lifecycle             appraisal_type
+  loan_lifecycle        default_status        loan_rate_type        paydown_type
+  fund_debt_facility    queue_period          valuation_standard    accounting_standard
+  twr_methodology       derivative_usage      price_basis           policy_type
+  notification_period   sfdr_category         esg_category
+
+
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  RELATIONSHIP SUMMARY
+ ═══════════════════════════════════════════════════════════════════════════════════════════════════
+
+  fund (1) ──────┬──< fund_quarterly (N)         One fund has many quarterly snapshots
+                 ├──< fund_level_debt (N)         One fund has many debt instruments
+                 ├──< fund_historical (N)         One fund has many historical records
+                 ├──< asset (N) ──────┬──< asset_quarterly (N)
+                 │                    ├──< asset_debt (N)
+                 │                    └──< portfolio_asset (N) ──< portfolio_asset_quarterly (N)
+                 └──< loan_investment (N) ──┬──< loan_investment_quarterly (N)
+                                            └──< loan_investment_debt (N)
+
+  ref_currency ──< fund, asset, loan_investment, fund_level_debt, fund_quarterly, portfolio_asset
+  ref_country  ──< asset, loan_investment, portfolio_asset
+  ref_property_subtype ──< asset, loan_investment, portfolio_asset
+
+  Total: 467 columns across 16 tables · 29 foreign keys · 373 REDI fields mapped

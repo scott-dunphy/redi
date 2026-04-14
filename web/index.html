@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>REDI Database Admin</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-layout">
+      <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+          <span class="sidebar-brand">REDI</span>
+          <span class="sidebar-subtitle">Database Admin</span>
+        </div>
+        <ul class="nav-list">
+          <li><a href="#/" class="nav-link active" data-page="dashboard">Dashboard</a></li>
+          <li class="nav-group">
+            <span class="nav-group-label">Fund Management</span>
+            <ul>
+              <li><a href="#/funds" class="nav-link" data-page="funds">Funds</a></li>
+              <li><a href="#/fund-quarterly" class="nav-link" data-page="fund-quarterly">Fund Quarterly</a></li>
+              <li><a href="#/fund-level-debt" class="nav-link" data-page="fund-level-debt">Fund Debt</a></li>
+              <li><a href="#/fund-historical" class="nav-link" data-page="fund-historical">Fund Historical</a></li>
+            </ul>
+          </li>
+          <li class="nav-group">
+            <span class="nav-group-label">Asset Management</span>
+            <ul>
+              <li><a href="#/assets" class="nav-link" data-page="assets">Assets</a></li>
+              <li><a href="#/asset-quarterly" class="nav-link" data-page="asset-quarterly">Asset Quarterly</a></li>
+              <li><a href="#/asset-debt" class="nav-link" data-page="asset-debt">Asset Debt</a></li>
+            </ul>
+          </li>
+          <li class="nav-group">
+            <span class="nav-group-label">Loan Investments</span>
+            <ul>
+              <li><a href="#/loan-investments" class="nav-link" data-page="loan-investments">Loan Investments</a></li>
+              <li><a href="#/loan-investment-quarterly" class="nav-link" data-page="loan-investment-quarterly">Loan Quarterly</a></li>
+              <li><a href="#/loan-investment-debt" class="nav-link" data-page="loan-investment-debt">Loan Debt</a></li>
+            </ul>
+          </li>
+          <li class="nav-group">
+            <span class="nav-group-label">Portfolio Assets</span>
+            <ul>
+              <li><a href="#/portfolio-assets" class="nav-link" data-page="portfolio-assets">Portfolio Assets</a></li>
+              <li><a href="#/portfolio-asset-quarterly" class="nav-link" data-page="portfolio-asset-quarterly">Portfolio Quarterly</a></li>
+            </ul>
+          </li>
+          <li class="nav-group">
+            <span class="nav-group-label">Administration</span>
+            <ul>
+              <li><a href="#/reference" class="nav-link" data-page="reference">Reference Data</a></li>
+              <li><a href="#/field-registry" class="nav-link" data-page="field-registry">Field Registry</a></li>
+              <li><a href="#/views" class="nav-link" data-page="views">Database Views</a></li>
+              <li><a href="#/export" class="nav-link" data-page="export">Import / Export</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+
+      <main class="content" id="content">
+        <div id="page-container"></div>
+      </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="modal-overlay" id="modal-overlay" style="display:none">
+      <div class="modal">
+        <h3 id="modal-title">Confirm</h3>
+        <p id="modal-message"></p>
+        <div class="modal-actions">
+          <button class="button button-secondary" id="modal-cancel">Cancel</button>
+          <button class="button button-danger" id="modal-confirm">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/static/app.js" type="module"></script>
+  </body>
+</html>
